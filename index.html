@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WPF + SQL Server Tutorial</title>
+<style>
+  /* === Visual Studio 2022 Dark Theme Colors === */
+  :root {
+    --vs-bg:           #1e1e1e;   /* Editor background */
+    --vs-bg-alt:       #252526;   /* Side panel / secondary bg */
+    --vs-bg-raised:    #2d2d30;   /* Toolbar / panel headers */
+    --vs-bg-hover:     #3e3e42;   /* Hover state */
+    --vs-border:       #3f3f46;   /* Borders */
+    --vs-border-light: #555558;   /* Lighter borders */
+
+    --vs-text:         #d4d4d4;   /* Default editor text */
+    --vs-text-dim:     #9d9d9d;   /* Comments / secondary */
+    --vs-text-muted:   #6b6b6b;   /* Very dim text */
+
+    /* Syntax highlighting — VS Dark */
+    --vs-blue:         #569cd6;   /* Keywords (var, if, using…) */
+    --vs-cyan:         #4ec9b0;   /* Type names */
+    --vs-green:        #6a9955;   /* Comments */
+    --vs-yellow:       #dcdcaa;   /* Method / function names */
+    --vs-orange:       #ce9178;   /* String literals */
+    --vs-light-blue:   #9cdcfe;   /* Variable names */
+    --vs-purple:       #c586c0;   /* Control-flow keywords */
+    --vs-number:       #b5cea8;   /* Numeric literals */
+
+    /* UI accent — VS blue */
+    --vs-accent:       #007acc;
+    --vs-accent-light: #1b9fe8;
+    --vs-accent-dim:   #0e4c78;
+
+    /* Status colors */
+    --vs-green-ui:     #4ec961;
+    --vs-green-bg:     #1b3a1f;
+    --vs-green-border: #2e6b33;
+    --vs-orange-ui:    #e8a838;
+    --vs-orange-bg:    #3a2800;
+    --vs-orange-border:#6b4f00;
+    --vs-red-ui:       #f44747;
+    --vs-red-bg:       #3a1a1a;
+    --vs-red-border:   #6b2828;
+    --vs-info-bg:      #1b2d3a;
+    --vs-info-border:  #007acc;
+
+    --font-mono: 'Cascadia Code', 'Consolas', 'Fira Code', monospace;
+    --font-sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 10px;
+    --radius-xl: 14px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--vs-bg);
+    color: var(--vs-text);
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+
+  /* === HEADER === */
+  .site-header {
+    background: var(--vs-bg-raised);
+    border-bottom: 2px solid var(--vs-accent);
+    padding: 2.5rem 2rem 2rem;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .site-header::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(0,122,204,0.12) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .site-header .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--vs-accent-dim);
+    border: 1px solid var(--vs-accent);
+    border-radius: 20px;
+    padding: 5px 16px;
+    font-size: 12px;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    margin-bottom: 1.25rem;
+    color: var(--vs-accent-light);
+    font-weight: 600;
+    font-family: var(--font-mono);
+  }
+  .site-header h1 {
+    font-size: 30px;
+    font-weight: 600;
+    color: #ffffff;
+    margin-bottom: 0.75rem;
+    line-height: 1.3;
+    letter-spacing: -0.3px;
+  }
+  .site-header p {
+    font-size: 17px;
+    color: var(--vs-text-dim);
+    max-width: 600px;
+    margin: 0 auto;
+    line-height: 1.65;
+  }
+
+  /* === PROGRESS BAR === */
+  .progress-bar {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    padding: 1.5rem 1rem 0.5rem;
+    flex-wrap: wrap;
+    background: var(--vs-bg-alt);
+    border-bottom: 1px solid var(--vs-border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .progress-dot {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    color: var(--vs-text-dim);
+    cursor: pointer;
+    padding: 6px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--vs-border);
+    transition: all 0.2s;
+    background: var(--vs-bg);
+    font-family: var(--font-sans);
+    user-select: none;
+  }
+  .progress-dot:hover {
+    border-color: var(--vs-accent);
+    color: var(--vs-accent-light);
+    background: var(--vs-bg-hover);
+  }
+  .progress-dot .dot {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--vs-accent);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: white; flex-shrink: 0;
+    font-family: var(--font-mono);
+  }
+
+  /* === MAIN LAYOUT === */
+  .main { max-width: 820px; margin: 0 auto; padding: 2.5rem 1.5rem 5rem; }
+
+  /* === STEP SECTIONS === */
+  .step-section {
+    margin-bottom: 2rem;
+    background: var(--vs-bg-alt);
+    border: 1px solid var(--vs-border);
+    border-radius: var(--radius-xl);
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    transition: border-color 0.2s;
+  }
+  .step-section:hover {
+    border-color: var(--vs-border-light);
+  }
+  .step-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--vs-border);
+    cursor: pointer;
+    user-select: none;
+    background: var(--vs-bg-raised);
+    transition: background 0.2s;
+  }
+  .step-header:hover { background: var(--vs-bg-hover); }
+  .step-number {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--vs-accent);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 700; color: white; flex-shrink: 0;
+    font-family: var(--font-mono);
+    box-shadow: 0 0 0 3px rgba(0,122,204,0.2);
+  }
+  .step-title {
+    font-size: 17px;
+    font-weight: 600;
+    color: #ffffff;
+    flex: 1;
+    line-height: 1.3;
+  }
+  .step-toggle {
+    font-size: 20px;
+    color: var(--vs-text-dim);
+    transition: transform 0.25s;
+    line-height: 1;
+  }
+  .step-toggle.open { transform: rotate(180deg); }
+
+  .step-body { padding: 1.75rem; display: none; }
+  .step-body.open { display: block; }
+
+  .step-body p {
+    font-size: 16px;
+    color: var(--vs-text);
+    line-height: 1.75;
+    margin-bottom: 1.1rem;
+  }
+  .step-body ol, .step-body ul {
+    padding-left: 1.5rem;
+    margin-bottom: 1.1rem;
+  }
+  .step-body li {
+    font-size: 16px;
+    color: var(--vs-text);
+    line-height: 1.9;
+  }
+  .step-body strong { color: #ffffff; font-weight: 600; }
+  .step-body h3 {
+    font-size: 17px; font-weight: 600; color: #ffffff;
+    margin: 1.75rem 0 0.6rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--vs-border);
+  }
+  .step-body h4 {
+    font-size: 16px; font-weight: 600; color: var(--vs-text);
+    margin: 1.5rem 0 0.6rem;
+  }
+  .step-body code {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    background: var(--vs-bg-hover);
+    border: 1px solid var(--vs-border);
+    border-radius: var(--radius-sm);
+    padding: 2px 6px;
+    color: var(--vs-orange);
+  }
+
+  /* === CALLOUT BOXES === */
+  .discussion-box {
+    background: var(--vs-info-bg);
+    border-left: 3px solid var(--vs-accent);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    padding: 1.1rem 1.4rem;
+    margin: 1.4rem 0;
+    border: 1px solid var(--vs-border);
+    border-left: 3px solid var(--vs-accent);
+  }
+  .discussion-box .label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px;
+    color: var(--vs-accent-light); font-weight: 700;
+    margin-bottom: 0.5rem;
+    font-family: var(--font-mono);
+  }
+  .discussion-box p {
+    font-size: 15px;
+    color: var(--vs-text);
+    margin-bottom: 0;
+    line-height: 1.7;
+  }
+
+  .warn-box {
+    background: var(--vs-orange-bg);
+    border: 1px solid var(--vs-orange-border);
+    border-left: 3px solid var(--vs-orange-ui);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    padding: 1.1rem 1.4rem;
+    margin: 1.4rem 0;
+  }
+  .warn-box .label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px;
+    color: var(--vs-orange-ui); font-weight: 700; margin-bottom: 0.5rem;
+    font-family: var(--font-mono);
+  }
+  .warn-box p { font-size: 15px; color: var(--vs-text); margin-bottom: 0; line-height: 1.7; }
+
+  .success-box {
+    background: var(--vs-green-bg);
+    border: 1px solid var(--vs-green-border);
+    border-left: 3px solid var(--vs-green-ui);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    padding: 1.1rem 1.4rem;
+    margin: 1.4rem 0;
+  }
+  .success-box .label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px;
+    color: var(--vs-green-ui); font-weight: 700; margin-bottom: 0.5rem;
+    font-family: var(--font-mono);
+  }
+  .success-box p { font-size: 15px; color: var(--vs-text); margin-bottom: 0; line-height: 1.7; }
+
+  /* === CODE BLOCKS === */
+  .code-block {
+    background: var(--vs-bg);
+    border: 1px solid var(--vs-border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    margin: 1.1rem 0;
+    font-family: var(--font-mono);
+  }
+  .code-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 16px;
+    background: var(--vs-bg-raised);
+    border-bottom: 1px solid var(--vs-border);
+  }
+  .code-lang {
+    font-size: 12px;
+    color: var(--vs-text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    font-family: var(--font-mono);
+    font-weight: 600;
+  }
+  .copy-btn {
+    background: var(--vs-bg-hover);
+    border: 1px solid var(--vs-border-light);
+    color: var(--vs-text-dim);
+    border-radius: var(--radius-sm);
+    padding: 4px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: var(--font-sans);
+    font-weight: 500;
+  }
+  .copy-btn:hover { background: var(--vs-accent-dim); color: var(--vs-accent-light); border-color: var(--vs-accent); }
+  .copy-btn.copied { background: var(--vs-green-bg); color: var(--vs-green-ui); border-color: var(--vs-green-border); }
+
+  .code-scroll { overflow-x: auto; padding: 1.25rem 1.5rem; }
+  pre {
+    color: var(--vs-text);
+    line-height: 1.7;
+    white-space: pre;
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 14.5px;
+  }
+
+  /* VS Dark syntax token colors */
+  .kw  { color: var(--vs-blue); }      /* keywords */
+  .str { color: var(--vs-orange); }    /* strings */
+  .cm  { color: var(--vs-green); font-style: italic; } /* comments */
+  .tp  { color: var(--vs-cyan); }      /* types */
+  .fn  { color: var(--vs-yellow); }    /* functions */
+  .nm  { color: var(--vs-number); }    /* numbers/verbatim prefix */
+  .var { color: var(--vs-light-blue); } /* variables */
+
+  /* === SQL INJECTION DEMO === */
+  .injection-demo {
+    background: var(--vs-bg);
+    border: 1px solid var(--vs-border);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+    margin: 1.4rem 0;
+  }
+  .injection-demo h4 {
+    font-size: 16px; font-weight: 600; margin-bottom: 1rem;
+    color: #ffffff;
+  }
+  .demo-form { display: flex; flex-direction: column; gap: 12px; margin-bottom: 1.1rem; }
+  .demo-form > div { display: flex; flex-direction: column; gap: 5px; }
+  .demo-form input {
+    font-family: var(--font-mono); font-size: 14px;
+    padding: 10px 14px; border-radius: var(--radius-md);
+    border: 1px solid var(--vs-border-light);
+    background: var(--vs-bg-raised);
+    color: var(--vs-text);
+    width: 100%;
+    transition: border-color 0.2s;
+    outline: none;
+  }
+  .demo-form input:focus { border-color: var(--vs-accent); box-shadow: 0 0 0 2px rgba(0,122,204,0.2); }
+  .demo-form label { font-size: 13px; color: var(--vs-text-dim); font-weight: 500; }
+
+  .query-preview-label {
+    font-size: 13px; color: var(--vs-text-dim); margin-bottom: 6px; font-family: var(--font-mono);
+  }
+  .query-preview {
+    background: var(--vs-bg-raised);
+    border: 1px solid var(--vs-border);
+    border-radius: var(--radius-md);
+    padding: 12px 16px;
+    font-family: var(--font-mono); font-size: 14px;
+    line-height: 1.7;
+    color: var(--vs-orange);
+    margin: 0.75rem 0;
+    min-height: 46px;
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+  .result-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 16px; border-radius: 20px;
+    font-size: 14px; font-weight: 600;
+    margin-top: 0.5rem;
+    font-family: var(--font-mono);
+  }
+  .result-badge.success { background: var(--vs-green-bg); color: var(--vs-green-ui); border: 1px solid var(--vs-green-border); }
+  .result-badge.fail { background: var(--vs-orange-bg); color: var(--vs-orange-ui); border: 1px solid var(--vs-orange-border); }
+  .result-badge.hidden { display: none; }
+
+  /* === HACK ATTEMPT CARDS === */
+  .hack-attempts { display: flex; flex-direction: column; gap: 1.1rem; margin: 1.1rem 0; }
+  .hack-card {
+    border: 1px solid var(--vs-border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: var(--vs-bg-alt);
+  }
+  .hack-card-header {
+    padding: 0.9rem 1.4rem;
+    display: flex; align-items: center; gap: 12px;
+    border-bottom: 1px solid var(--vs-border);
+    background: var(--vs-bg-raised);
+  }
+  .hack-num {
+    width: 28px; height: 28px; border-radius: 50%;
+    font-size: 13px; font-weight: 700; color: white;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; font-family: var(--font-mono);
+  }
+  .hack-num.fail-bg  { background: var(--vs-orange-ui); }
+  .hack-num.success-bg { background: var(--vs-red-ui); }
+  .hack-title { font-size: 15px; font-weight: 600; color: var(--vs-text); }
+  .hack-card-body { padding: 1.4rem; }
+  .hack-card-body p { font-size: 15px; color: var(--vs-text); margin-bottom: 0.85rem; line-height: 1.75; }
+
+  /* === OPTION CARDS === */
+  .option-card {
+    border: 1px solid var(--vs-border);
+    border-radius: var(--radius-md);
+    padding: 1.1rem 1.4rem;
+    margin: 0.85rem 0;
+    background: var(--vs-bg);
+  }
+  .option-card strong { color: #ffffff; font-size: 15px; }
+  .option-card p { font-size: 15px !important; color: var(--vs-text-dim) !important; margin-top: 6px; line-height: 1.65; }
+
+  /* === SYNTAX CARDS === */
+  .syntax-card {
+    border: 1px solid var(--vs-border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    margin: 1.1rem 0;
+    background: var(--vs-bg-alt);
+  }
+  .syntax-card-header {
+    padding: 0.9rem 1.4rem;
+    background: var(--vs-bg-raised);
+    border-bottom: 1px solid var(--vs-border);
+    font-size: 15px; font-weight: 600; color: #ffffff;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .syntax-card-body { padding: 1.4rem; }
+  .syntax-card-body p { font-size: 15px; color: var(--vs-text); margin-bottom: 0.65rem; line-height: 1.75; }
+
+  .bullet-label {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--vs-accent);
+    margin-right: 4px; vertical-align: middle; flex-shrink: 0;
+  }
+
+  /* === SECTION DIVIDER === */
+  .section-divider {
+    text-align: center; margin: 1rem 0 1.75rem;
+    font-size: 12px; color: var(--vs-text-muted);
+    display: flex; align-items: center; gap: 12px;
+    font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.8px;
+  }
+  .section-divider::before, .section-divider::after {
+    content: ''; flex: 1; height: 1px; background: var(--vs-border);
+  }
+</style>
+
+<h2 class="sr-only">Interactive tutorial: Connecting WPF to SQL Server and understanding SQL injection vulnerabilities</h2>
+
+<div class="site-header">
+  <div class="badge">⬡ WPF + SQL Server</div>
+  <h1>Database connections &amp; SQL injection</h1>
+  <p>A step-by-step guide to connecting your WPF login screen to SQL Server — and understanding why the naive approach is dangerously hackable.</p>
+</div>
+
+<div class="progress-bar" id="progBar"></div>
+
+<div class="main" id="stepsContainer"></div>
+
+<script>
+const steps = [
+  {
+    n: 1,
+    title: "Create the database and user table",
+    open: true,
+    content: `
+      <p>Before your C# code can check a login, you need a database that holds user credentials. Open <strong>SQL Server Management Studio (SSMS)</strong>, connect to your local server, and click <strong>New Query</strong>. Paste and execute the script below to set up your environment.</p>
+      <div class="discussion-box"><div class="label">Why this matters</div><p>Every login system needs somewhere to store users. We create a minimal <code>Users</code> table with just three columns — a primary key, a username, and a password. The <code>IDENTITY(1,1)</code> on <code>Id</code> means SQL Server automatically assigns incrementing IDs for each new user, so you never have to manage that yourself.</p></div>
+      ${codeBlock('sql', `<span class="cm">-- 1. Create the database</span>
+<span class="kw">CREATE DATABASE</span> AppDatabase;
+<span class="kw">GO</span>
+
+<span class="cm">-- 2. Select the database</span>
+<span class="kw">USE</span> AppDatabase;
+<span class="kw">GO</span>
+
+<span class="cm">-- 3. Create the Users table</span>
+<span class="kw">CREATE TABLE</span> <span class="tp">Users</span> (
+    Id       <span class="tp">INT</span> <span class="kw">IDENTITY</span>(1,1) <span class="kw">PRIMARY KEY</span>,
+    Username <span class="tp">NVARCHAR</span>(50) <span class="kw">NOT NULL</span>,
+    Password <span class="tp">NVARCHAR</span>(50) <span class="kw">NOT NULL</span>
+);
+<span class="kw">GO</span>
+
+<span class="cm">-- 4. Insert a test admin user</span>
+<span class="kw">INSERT INTO</span> <span class="tp">Users</span> (Username, Password)
+<span class="kw">VALUES</span> (<span class="str">'admin'</span>, <span class="str">'1234'</span>);
+<span class="kw">GO</span>`)}
+      <div class="discussion-box"><div class="label">Quick tip</div><p>To find your server name in SSMS, look at the top of the Object Explorer panel on the left — the server name appears right there after you connect. You'll need this in Step 3.</p></div>
+    `
+  },
+  {
+    n: 2,
+    title: "Install the SQL client package in Visual Studio",
+    content: `
+      <p>By default, WPF doesn't know how to talk to modern SQL databases. We need to install a <strong>NuGet package</strong> — think of it as a plugin that teaches your app to speak SQL Server's language.</p>
+      <ol>
+        <li>Open your WPF project in <strong>Visual Studio</strong>.</li>
+        <li>In the <strong>Solution Explorer</strong> (usually on the right), right-click your project name and select <strong>Manage NuGet Packages</strong>.</li>
+        <li>Click the <strong>Browse</strong> tab.</li>
+        <li>Search for: <code>Microsoft.Data.SqlClient</code></li>
+        <li>Select it, click <strong>Install</strong>, and accept any license prompts.</li>
+      </ol>
+      <div class="discussion-box"><div class="label">What is a NuGet package?</div><p>NuGet is .NET's package manager — similar to <code>npm</code> in JavaScript or <code>pip</code> in Python. <code>Microsoft.Data.SqlClient</code> is the official, actively maintained driver for connecting C# apps to SQL Server. The older <code>System.Data.SqlClient</code> still exists but no longer receives new features.</p></div>
+    `
+  },
+  {
+    n: 3,
+    title: "Understanding connection strings",
+    content: `
+      <p>To connect to the database, your application needs a map and a key. This is called a <strong>Connection String</strong>. There are two main authentication options depending on how your SSMS is set up:</p>
+      <div class="option-card">
+        <strong>Option A — Windows Authentication (Trusted Connection)</strong>
+        <p>Uses your currently logged-in computer account. No username or password needed in the C# code.</p>
+        ${codeBlock('csharp', `<span class="kw">string</span> <span class="var">connectionString</span> = <span class="nm">@"</span><span class="str">Server=YOUR_SERVER_NAME;Database=AppDatabase;Trusted_Connection=True;TrustServerCertificate=True;</span><span class="nm">"</span>;`)}
+      </div>
+      <div class="option-card">
+        <strong>Option B — SQL Server Authentication</strong>
+        <p>Uses a specific account created inside SQL Server (like the default <code>sa</code> account). You must provide credentials in code.</p>
+        ${codeBlock('csharp', `<span class="kw">string</span> <span class="var">connectionString</span> = <span class="nm">@"</span><span class="str">Server=YOUR_SERVER_NAME;Database=AppDatabase;User Id=sa;Password=your_sql_password;TrustServerCertificate=True;</span><span class="nm">"</span>;`)}
+      </div>
+      <div class="discussion-box"><div class="label">What is TrustServerCertificate?</div><p><code>TrustServerCertificate=True</code> tells the app to trust your local development server's SSL certificate without validating it against a certificate authority. This is fine for local dev — but in production, you'd configure a real certificate and remove this flag.</p></div>
+    `
+  },
+  {
+    n: 4,
+    title: "Writing the login logic (the traditional way)",
+    content: `
+      <p>Open <code>LoginViewModel.cs</code>. At the very top of the file, add this import line:</p>
+      ${codeBlock('csharp', `<span class="kw">using</span> <span class="tp">Microsoft.Data.SqlClient</span>;`)}
+      <p>Next, find your <code>ExecuteLogin</code> method and replace it with the full code below. <strong>Remember to update <code>YOUR_SERVER_NAME</code> to your actual SSMS server name!</strong></p>
+      ${codeBlock('csharp', `<span class="kw">private void</span> <span class="fn">ExecuteLogin</span>(<span class="kw">object</span>? <span class="var">parameter</span>)
+{
+    <span class="cm">// Grab the password from the UI</span>
+    <span class="kw">var</span> <span class="var">passwordBox</span> = <span class="var">parameter</span> <span class="kw">as</span> <span class="tp">System.Windows.Controls.PasswordBox</span>;
+    <span class="kw">if</span> (<span class="var">passwordBox</span> != <span class="kw">null</span>)
+    {
+        <span class="var">CurrentUser</span>.Password = <span class="var">passwordBox</span>.Password;
+    }
+
+    <span class="cm">// Define the connection string (Windows Auth)</span>
+    <span class="kw">string</span> <span class="var">connectionString</span> = <span class="nm">@"</span><span class="str">Server=YOUR_SERVER_NAME;Database=AppDatabase;Trusted_Connection=True;TrustServerCertificate=True;</span><span class="nm">"</span>;
+    <span class="kw">bool</span> <span class="var">isLoginValid</span> = <span class="kw">false</span>;
+
+    <span class="kw">try</span>
+    {
+        <span class="kw">using</span> (<span class="tp">SqlConnection</span> <span class="var">connection</span> = <span class="kw">new</span> <span class="tp">SqlConnection</span>(<span class="var">connectionString</span>))
+        {
+            <span class="cm">// THE TRADITIONAL (AND DANGEROUS) WAY: String Concatenation</span>
+            <span class="cm">// We are directly pasting whatever the user typed into our database command.</span>
+            <span class="kw">string</span> <span class="var">query</span> = <span class="str">"SELECT * FROM Users WHERE Username = '"</span>
+                + <span class="var">CurrentUser</span>.Username.<span class="fn">Trim</span>()
+                + <span class="str">"' AND Password = '"</span>
+                + <span class="var">CurrentUser</span>.Password.<span class="fn">Trim</span>() + <span class="str">"'"</span>;
+
+            <span class="kw">using</span> (<span class="tp">SqlCommand</span> <span class="var">command</span> = <span class="kw">new</span> <span class="tp">SqlCommand</span>(<span class="var">query</span>, <span class="var">connection</span>))
+            {
+                <span class="var">connection</span>.<span class="fn">Open</span>();
+
+                <span class="kw">using</span> (<span class="tp">SqlDataReader</span> <span class="var">reader</span> = <span class="var">command</span>.<span class="fn">ExecuteReader</span>())
+                {
+                    <span class="kw">if</span> (<span class="var">reader</span>.HasRows)
+                    {
+                        <span class="var">isLoginValid</span> = <span class="kw">true</span>;
+                    }
+                }
+            }
+        }
+    }
+    <span class="kw">catch</span> (<span class="tp">Exception</span> <span class="var">ex</span>)
+    {
+        <span class="tp">MessageBox</span>.<span class="fn">Show</span>(<span class="str">"Database connection failed: "</span> + <span class="var">ex</span>.Message);
+        <span class="kw">return</span>;
+    }
+
+    <span class="kw">if</span> (<span class="var">isLoginValid</span>)
+    {
+        <span class="tp">MessageBox</span>.<span class="fn">Show</span>(<span class="str">"Login Successful! Welcome."</span>, <span class="str">"Success"</span>,
+            <span class="tp">MessageBoxButton</span>.OK, <span class="tp">MessageBoxImage</span>.Information);
+    }
+    <span class="kw">else</span>
+    {
+        <span class="tp">MessageBox</span>.<span class="fn">Show</span>(<span class="str">"Invalid Username or Password."</span>, <span class="str">"Error"</span>,
+            <span class="tp">MessageBoxButton</span>.OK, <span class="tp">MessageBoxImage</span>.Error);
+    }
+}`)}
+    `
+  },
+  {
+    n: 5,
+    title: "Understanding the code (syntax breakdown)",
+    content: `
+      <p>Copying code is easy, but understanding <em>why</em> it works is what makes you a developer. Here's a breakdown of every major block.</p>
+
+      <div class="syntax-card">
+        <div class="syntax-card-header"><span class="bullet-label"></span>1 — Extracting the password</div>
+        <div class="syntax-card-body">
+          ${codeBlock('csharp', `<span class="kw">var</span> <span class="var">passwordBox</span> = <span class="var">parameter</span> <span class="kw">as</span> <span class="tp">System.Windows.Controls.PasswordBox</span>;
+<span class="kw">if</span> (<span class="var">passwordBox</span> != <span class="kw">null</span>)
+{
+    <span class="var">CurrentUser</span>.Password = <span class="var">passwordBox</span>.Password;
+}`)}
+          <p><strong>The Concept:</strong> In WPF, a regular <code>TextBox</code> can easily sync its text to C# code. But the <code>PasswordBox</code> is intentionally more secure — it hides text with dots and doesn't auto-sync its value.</p>
+          <p><strong>The Syntax:</strong> The keyword <code>as</code> tries to convert the generic <code>parameter</code> passed from the UI into a specific <code>PasswordBox</code> object. Once we verify it succeeded (<code>!= null</code>), we grab the secure <code>.Password</code> text and save it to our model.</p>
+        </div>
+      </div>
+
+      <div class="syntax-card">
+        <div class="syntax-card-header"><span class="bullet-label"></span>2 — The try-catch safety net</div>
+        <div class="syntax-card-body">
+          ${codeBlock('csharp', `<span class="kw">try</span> { <span class="cm">/* Database code */</span> }
+<span class="kw">catch</span> (<span class="tp">Exception</span> <span class="var">ex</span>) { <span class="tp">MessageBox</span>.<span class="fn">Show</span>(...); }`)}
+          <p><strong>The Concept:</strong> Talking to external systems (databases, web servers) is risky — the server might be off, or the network might be down. You should never let that crash your whole app.</p>
+          <p><strong>The Syntax:</strong> <code>try</code> says "run this code, but if it blows up, don't crash!" If an error occurs, execution jumps instantly to the <code>catch</code> block where <code>Exception ex</code> captures the exact error message so we can show it safely to the user.</p>
+        </div>
+      </div>
+
+      <div class="syntax-card">
+        <div class="syntax-card-header"><span class="bullet-label"></span>3 — Memory management (the <code>using</code> statement)</div>
+        <div class="syntax-card-body">
+          ${codeBlock('csharp', `<span class="kw">using</span> (<span class="tp">SqlConnection</span> <span class="var">connection</span> = <span class="kw">new</span> <span class="tp">SqlConnection</span>(<span class="var">connectionString</span>))
+{
+    <span class="cm">// ... use connection ...</span>
+} <span class="cm">// connection is automatically closed here</span>`)}
+          <p><strong>The Concept:</strong> Database connections consume memory and lock resources on the server. If you forget to close them, the database will eventually become unresponsive.</p>
+          <p><strong>The Syntax:</strong> The <code>using</code> block is a strict cleanup rule in C#. It guarantees that the instant execution reaches the closing <code>}</code>, the connection is forcefully closed and freed from memory — even if an exception occurred.</p>
+        </div>
+      </div>
+
+      <div class="syntax-card">
+        <div class="syntax-card-header"><span class="bullet-label"></span>4 — The database objects: Connection, Command, Reader</div>
+        <div class="syntax-card-body">
+          <p><strong><code>SqlConnection</code></strong> — Creates the actual network tunnel between your C# app and SQL Server. <code>connection.Open()</code> actively opens it.</p>
+          <p><strong><code>SqlCommand</code></strong> — If the connection is the tunnel, the Command is the vehicle. It packages your SQL string and prepares to send it down the tunnel.</p>
+          <p><strong><code>SqlDataReader</code></strong> — When the database sends results back, the reader scans that reply. <code>ExecuteReader()</code> fires the command and returns the scanner.</p>
+          <p><strong><code>reader.HasRows</code></strong> — Asks the scanner "did the database find any matching rows?" If <code>true</code>, the username and password matched — login is valid!</p>
+        </div>
+      </div>
+    `
+  },
+  {
+    n: 6,
+    title: "The hacker's playground — SQL injection",
+    content: `
+      <p>Because we used string concatenation (gluing the user's raw text into the SQL query), our application is vulnerable to <strong>SQL Injection</strong>. This happens when a user types executable SQL code into a text box instead of normal data.</p>
+      <p>Let's use the classic payload: <code>' OR '1'='1</code></p>
+      <div class="discussion-box"><div class="label">What is SQL injection?</div><p>SQL injection is one of the oldest and most dangerous web vulnerabilities. It lets an attacker manipulate the SQL query your app sends to the database — potentially bypassing authentication, reading all user data, or even deleting tables. It consistently ranks in the OWASP Top 10 most critical security risks.</p></div>
+
+      <div class="section-divider">Live injection simulator</div>
+
+      <div class="injection-demo">
+        <h4>Try the injection yourself</h4>
+        <p style="font-size:15px; color:var(--vs-text-dim); margin-bottom:1rem;">Type into the fields below to see the exact SQL query that would be sent to the database in real time.</p>
+        <div class="demo-form">
+          <div><label>Username</label><input id="demoUser" placeholder="e.g. admin  or  ' OR '1'='1" oninput="updateDemo()"></div>
+          <div><label>Password</label><input id="demoPass" placeholder="e.g. 1234  or  ' OR '1'='1" oninput="updateDemo()"></div>
+        </div>
+        <div class="query-preview-label">// Generated SQL query:</div>
+        <div class="query-preview" id="queryPreview">SELECT * FROM Users WHERE Username = '' AND Password = ''</div>
+        <div class="result-badge hidden" id="resultBadge"></div>
+      </div>
+
+      <div class="hack-attempts">
+        <div class="hack-card">
+          <div class="hack-card-header">
+            <div class="hack-num fail-bg">1</div>
+            <div class="hack-title">Hack attempt 1 — Username box (why it <em>fails</em>)</div>
+          </div>
+          <div class="hack-card-body">
+            <p><strong>Try it:</strong> In the Username box above, type <code>' OR '1'='1</code> and leave Password blank.</p>
+            <p><strong>Result:</strong> Invalid Username or Password.</p>
+            <p><strong>Why it fails:</strong> SQL evaluates logic with an "Order of Operations" just like PEMDAS in math. The <code>AND</code> operator is evaluated <em>before</em> <code>OR</code>. So your query becomes:</p>
+            ${codeBlock('sql', `<span class="kw">SELECT</span> * <span class="kw">FROM</span> <span class="tp">Users</span> <span class="kw">WHERE</span> Username = <span class="str">''</span> <span class="kw">OR</span> <span class="str">'1'</span>=<span class="str">'1'</span> <span class="kw">AND</span> Password = <span class="str">''</span>`)}
+            <p>The database invisibly groups it as: <code>Username = '' OR ('1'='1' AND Password = '')</code>. The right side evaluates to <code>True AND False = False</code>. The left side is also false. <code>False OR False</code> = access denied.</p>
+          </div>
+        </div>
+
+        <div class="hack-card">
+          <div class="hack-card-header">
+            <div class="hack-num success-bg">2</div>
+            <div class="hack-title">Hack attempt 2 — Password box (why it <em>succeeds</em>)</div>
+          </div>
+          <div class="hack-card-body">
+            <p><strong>Try it:</strong> Leave Username blank. In the Password box above, type <code>' OR '1'='1</code>.</p>
+            <p><strong>Result:</strong> Login Successful!</p>
+            <p><strong>Why it works:</strong> This time the query looks like:</p>
+            ${codeBlock('sql', `<span class="kw">SELECT</span> * <span class="kw">FROM</span> <span class="tp">Users</span> <span class="kw">WHERE</span> Username = <span class="str">''</span> <span class="kw">AND</span> Password = <span class="str">''</span> <span class="kw">OR</span> <span class="str">'1'</span>=<span class="str">'1'</span>`)}
+            <p>The database groups it as: <code>(Username = '' AND Password = '') OR '1'='1'</code>. The left side is false. But <code>'1'='1'</code> is always true — so <code>False OR True = True</code> for every single row in the table. The database logs you in as the first user!</p>
+          </div>
+        </div>
+
+        <div class="hack-card">
+          <div class="hack-card-header">
+            <div class="hack-num success-bg">3</div>
+            <div class="hack-title">Hack attempt 3 — Bypassing the username box with comments</div>
+          </div>
+          <div class="hack-card-body">
+            <p>Hackers know about the <code>AND</code> precedence rule, so they use SQL's comment syntax to erase the password check entirely. In SQL, <code>--</code> (two dashes) makes the database ignore everything after it.</p>
+            <p><strong>Try it:</strong> In the Username box above, type <code>' OR '1'='1' --</code> (note the space before the dashes). Leave Password blank.</p>
+            <p><strong>Result:</strong> Login Successful!</p>
+            ${codeBlock('sql', `<span class="kw">SELECT</span> * <span class="kw">FROM</span> <span class="tp">Users</span> <span class="kw">WHERE</span> Username = <span class="str">''</span> <span class="kw">OR</span> <span class="str">'1'</span>=<span class="str">'1'</span> <span class="cm">--' AND Password = ''</span>`)}
+            <p>The <code>--</code> literally deleted the password check from existence. The database only sees <code>Username = '' OR '1'='1'</code>, which is always true.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-divider">The fix</div>
+      <div class="success-box"><div class="label">✓ The correct approach — parameterized queries</div><p>Never glue user input directly into SQL strings. Use parameterized queries to force the database to treat all input as harmless text — completely neutralizing injection attacks.</p></div>
+      ${codeBlock('csharp', `<span class="cm">// The Secure Way — Parameterized Query</span>
+<span class="kw">string</span> <span class="var">query</span> = <span class="str">"SELECT * FROM Users WHERE Username = @username AND Password = @password"</span>;
+<span class="kw">using</span> (<span class="tp">SqlCommand</span> <span class="var">command</span> = <span class="kw">new</span> <span class="tp">SqlCommand</span>(<span class="var">query</span>, <span class="var">connection</span>))
+{
+    <span class="var">command</span>.Parameters.<span class="fn">AddWithValue</span>(<span class="str">"@username"</span>, <span class="var">CurrentUser</span>.Username);
+    <span class="var">command</span>.Parameters.<span class="fn">AddWithValue</span>(<span class="str">"@password"</span>, <span class="var">CurrentUser</span>.Password);
+    <span class="cm">// ... execute as normal ...</span>
+}`)}
+      <div class="discussion-box"><div class="label">Why parameterized queries work</div><p>When you use <code>@username</code> and <code>@password</code> as placeholders, the database driver handles the user's input completely separately from the SQL instruction. No matter what the user types — even <code>' OR '1'='1' --</code> — it's treated as a literal string value, never as executable code. The attacker's quotes and keywords are escaped and neutralized automatically.</p></div>
+      <div class="warn-box"><div class="label">⚠ Real-world warning</div><p>In production apps, passwords should <strong>never</strong> be stored as plain text. Always hash passwords using a secure algorithm like <code>BCrypt</code> or <code>Argon2</code> before storing them. This tutorial skips hashing to keep the SQL injection lesson clear.</p></div>
+    `
+  }
+];
+
+function codeBlock(lang, html) {
+  const raw = html.replace(/<[^>]+>/g, '');
+  return `<div class="code-block">
+    <div class="code-header">
+      <span class="code-lang">${lang}</span>
+      <button class="copy-btn" onclick="copyCode(this, \`${raw.replace(/`/g,'\\`')}\`)">Copy</button>
+    </div>
+    <div class="code-scroll"><pre>${html}</pre></div>
+  </div>`;
+}
+
+function copyCode(btn, text) {
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = 'Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+function buildSteps() {
+  const container = document.getElementById('stepsContainer');
+  const bar = document.getElementById('progBar');
+  steps.forEach((s, i) => {
+    const sec = document.createElement('div');
+    sec.className = 'step-section';
+    sec.innerHTML = `
+      <div class="step-header" onclick="toggleStep(${i})">
+        <div class="step-number">${s.n}</div>
+        <div class="step-title">${s.title}</div>
+        <div class="step-toggle ${s.open ? 'open' : ''}" id="toggle${i}">&#8964;</div>
+      </div>
+      <div class="step-body ${s.open ? 'open' : ''}" id="body${i}">${s.content}</div>
+    `;
+    container.appendChild(sec);
+    const dot = document.createElement('div');
+    dot.className = 'progress-dot';
+    dot.innerHTML = `<div class="dot">${s.n}</div> Step ${s.n}`;
+    dot.onclick = () => { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); openStep(i); };
+    bar.appendChild(dot);
+  });
+}
+
+function toggleStep(i) {
+  const body = document.getElementById('body' + i);
+  const tog = document.getElementById('toggle' + i);
+  const isOpen = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  tog.classList.toggle('open', !isOpen);
+}
+
+function openStep(i) {
+  const body = document.getElementById('body' + i);
+  const tog = document.getElementById('toggle' + i);
+  body.classList.add('open');
+  tog.classList.add('open');
+}
+
+function updateDemo() {
+  const user = document.getElementById('demoUser').value;
+  const pass = document.getElementById('demoPass').value;
+  const query = `SELECT * FROM Users WHERE Username = '${user}' AND Password = '${pass}'`;
+  document.getElementById('queryPreview').textContent = query;
+
+  const badge = document.getElementById('resultBadge');
+  const lq = query.toLowerCase();
+  const hasComment = lq.includes('--') || lq.includes('/*');
+  const hasAlwaysTrue = lq.includes("'1'='1'") || lq.includes("1=1") || lq.includes("'a'='a'");
+
+  if (hasComment || hasAlwaysTrue) {
+    const effectiveQ = hasComment ? query.substring(0, query.toLowerCase().indexOf('--')) : query;
+    const effL = effectiveQ.toLowerCase();
+    const andPrecedence = /and\s+password\s*=/.test(effL) && !hasComment;
+    const passwordSide = /password\s*=\s*''\s+or/.test(effL) || (/or\s+'1'='1'/.test(effL) && !andPrecedence);
+
+    if (hasComment || passwordSide) {
+      badge.className = 'result-badge success';
+      badge.textContent = '✓ Login successful — injected!';
+    } else {
+      badge.className = 'result-badge fail';
+      badge.textContent = '✗ Injection blocked by AND precedence';
+    }
+  } else if (user === 'admin' && pass === '1234') {
+    badge.className = 'result-badge success';
+    badge.textContent = '✓ Login successful';
+  } else if (user || pass) {
+    badge.className = 'result-badge fail';
+    badge.textContent = '✗ Invalid username or password';
+  } else {
+    badge.className = 'result-badge hidden';
+    badge.textContent = '';
+  }
+}
+
+buildSteps();
+</script>
+</html>
